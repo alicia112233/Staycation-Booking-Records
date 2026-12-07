@@ -62,24 +62,10 @@ while True:
                 break
 
         elif choice == 7:
-            # min-max range
-            def rangelist(list):
-                records = []
-                count = 0
-                for x in list:
-                    if x['Cost'] >= min and x['Cost'] <= max:
-                        records.append(x)
-                        count += 1
-
-                print('The record/s is/are:')
-                for record in records:
-                    print('Customer Name:', record['Customer Name'], ', Package Name:', record['Package Name'], ', Cost:', record['Cost'], ', No Of Pax:', record['NoOfPax'])
-
-                print('No. of record/s:', count)
-
-            min = int(input('Enter minimum cost:'))
-            max = int(input('Enter maximum cost:'))
-            rangelist(ff.list)
+            # min-max range (rangelist lives in functionfile.py)
+            low = int(input('Enter minimum cost:'))
+            high = int(input('Enter maximum cost:'))
+            ff.rangelist(ff.list, low, high)
 
         elif choice == 8:
             ff.mergeSort(ff.list)

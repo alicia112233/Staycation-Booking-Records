@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staycation Booking Records</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool, friendly but exact
+   IDEA a Singapore hotel front desk: each booking is a room key card on the counter
+   PICTURE the seven key cards in a row, physically reordered by the chosen sort or scanned by the search
+   COLOUR white counter, indigo-to-violet band, ink; cyan = comparing, gold = moving, violet = found
+   TYPE DM Serif Display for names, Plus Jakarta Sans for text, JetBrains Mono for Python
+   LAYOUT indigo band with title + totals; algorithm tabs and controls; card row full width; code + narration in two columns; ledger table below. Phone: cards become a stacked list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0d1c);--ink:light-dark(#16152b,#eeedfb);--mute:light-dark(#62617a,#a4a3c0);--line:light-dark(#e2e2f0,#2a2945);--panel:light-dark(#f5f5fc,#16152b);--acc:light-dark(#6d3fe0,#a78bfa);--cmp:light-dark(#0892ad,#38d1ec);--gold:light-dark(#d98e00,#ffc23d);--card:light-dark(#ffffff,#1b1a33)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px)}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:#3a44d6;background-image:linear-gradient(120deg,#3346d8,#6b3dd6);color:#fff}
+:root[data-theme=dark] header{background-image:linear-gradient(120deg,#1d2670,#3e2382)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) header{background-image:linear-gradient(120deg,#1d2670,#3e2382)}}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+header p{margin:12px 0 0;max-width:58ch;color:#e4e3ff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:16px}
+.kpis div{border-top:1px solid #ffffff66;padding-top:8px}
+.kpis b{display:block;font:400 clamp(26px,3vw,34px)/1.1 "DM Serif Display",serif;white-space:nowrap}
+.kpis span{font-size:13px;color:#d8d6ff}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px;margin-bottom:16px}
+.tabs button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 14px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;cursor:pointer}
+.tabs button small{font-size:13px;color:var(--mute)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button[aria-pressed=true] small{color:inherit;opacity:.75}
+button,input,select{font:inherit;font-size:16px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cmp);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0e0d1c);min-width:96px}
+.btn:hover{border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.field{display:flex;align-items:center;gap:8px}
+.field label{font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=text],input[type=number],select{height:44px;padding:0 12px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=number]{width:6.5em}
+#q{width:15em}
+input[type=range]{accent-color:var(--acc);height:44px}
+.scrub{display:flex;align-items:center;gap:10px;flex:1 1 220px}
+.scrub input{flex:1}
+.scrub span{font-size:14px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:30px 12px 12px;box-shadow:0 1px 0 var(--line);transition:opacity .25s,border-color .2s,background .2s,box-shadow .2s;display:grid;gap:4px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 80%,transparent) 0 6px,color-mix(in srgb,var(--ink) 65%,transparent) 6px 7px)}
+.card .pos{position:absolute;top:18px;right:10px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.card .tag{position:absolute;top:0;left:10px;height:16px;line-height:16px;padding:0 7px;border-radius:0 0 6px 6px;font-size:12px;font-weight:700;color:#fff;background:var(--cmp);display:none}
+.card .hotel{font-size:14px;line-height:1.3;font-weight:600;min-height:3.9em;margin-top:6px}
+.card .guest{font:400 22px/1.1 "DM Serif Display",serif}
+.card .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:14px;color:var(--mute);white-space:nowrap}
+.card .meta>span{flex:none}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--mute);border-radius:3px;transition:width .3s}
+#stage[data-k=name] .guest,#stage[data-k=pkg] .hotel,#stage[data-k=cost] .c,#stage[data-k=pax] .x{color:var(--acc)}
+#stage[data-k=cost] .meter i,#stage[data-k=pax] .meter i{background:var(--acc)}
+.card.dim{opacity:.38}
+.card.miss{opacity:.3}
+.card.act{border-color:var(--cmp);box-shadow:0 0 0 2px var(--cmp);transform:translateY(-6px)}
+.card.sw{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--card))}
+.card.done{border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.card.done .pos::after{content:" ✓"}
+.card.inr{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.card.hit{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.card.min .tag,.card.mid .tag,.card.hit .tag{display:block}
+.card.hit .tag{background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;font-size:14px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:2px solid var(--c)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;margin-top:28px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+#msg{font:400 clamp(21px,2.2vw,26px)/1.25 "DM Serif Display",serif;margin:0 0 14px;min-height:2.5em}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.counts div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.counts dt{font-size:13px;color:var(--mute)}
+.counts dd{margin:0;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+#upd{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#upd form{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;align-items:end}
+#upd label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+#upd input{width:100%}
+pre{margin:0;overflow-x:auto;font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 0;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre span{display:block;padding:0 14px;white-space:pre;border-left:3px solid transparent}
+pre span.on{background:color-mix(in srgb,var(--cmp) 14%,transparent);border-left-color:var(--cmp)}
+.codehead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.codehead b{font-size:17px}
+.codehead span{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{height:38px;width:100%}
+td .btn{min-height:38px;padding:0 12px}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+tfoot td{font-weight:700;border-bottom:0}
+.ledhead{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details li{margin:6px 0}
+code{font:14px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+footer{color:var(--mute);font-size:14px}
+.pyp{margin-top:24px;display:grid;gap:10px}
+.pyhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pyhead b{font-size:17px;margin-right:4px}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mute)}
+.chip.ok{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.chip.bad{color:var(--acc);border-color:var(--acc)}
+#pyok.ok::before{content:"✓ "}
+.pyp .note{margin:0}
+#pyfile{display:inline-flex;align-items:center}
+#pycall,#pyout{padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#pycall{color:var(--cmp)}
+#pyout{max-height:300px;overflow:auto;min-height:3em}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card.act{transform:none}}
+@media(max-width:900px){header .wrap{grid-template-columns:minmax(0,1fr)}.split{grid-template-columns:minmax(0,1fr)}#stage{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){#stage{grid-template-columns:minmax(0,1fr);gap:8px}.card{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 10px 24px;gap:2px 12px}.card::before{width:12px;height:auto;bottom:0;right:auto;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 80%,transparent) 0 6px,color-mix(in srgb,var(--ink) 65%,transparent) 6px 7px)}.card .hotel{min-height:0;margin:0;grid-column:1;font-size:13px}.card .guest{grid-column:1;grid-row:1;font-size:20px}.card .meta{grid-column:2;grid-row:1/3;flex-direction:column;align-items:flex-end;justify-content:center}.card .meter{grid-column:1/-1}.card .pos{position:static;grid-column:2;display:none}.card .tag{left:auto;right:12px}.card.act{transform:translateX(6px)}#q{width:100%}.field{flex:1 1 100%}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.stack td input{max-width:62%}.stack tfoot td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>Staycation Booking Records</h1>
+      <p>Hotel bookings at the front desk, sorted and searched with the algorithms from the Python project: bubble, selection, insertion and merge sort, plus linear and binary search.</p>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <nav class="tabs" id="tabs" aria-label="Algorithm"></nav>
+
+    <div class="ctl">
+      <button class="btn pri" id="play">Play</button>
+      <button class="btn" id="back" aria-label="Step back">◀ Step</button>
+      <button class="btn" id="fwd" aria-label="Step forward">Step ▶</button>
+      <span class="field" id="qbox"><label for="q" id="qlab">Customer</label><input type="text" id="q" list="opts" autocomplete="off"><datalist id="opts"></datalist></span>
+      <span class="field" id="rbox"><label for="lo">From $</label><input type="number" id="lo" value="200" min="0"><label for="hi">to $</label><input type="number" id="hi" value="350" min="0"></span>
+      <div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Step"><span id="stepn"></span></div>
+      <div class="field"><label for="spd">Speed</label><input type="range" id="spd" min="1" max="5" value="3"></div>
+    </div>
+
+    <ol id="stage" aria-live="off"></ol>
+    <div class="legend">
+      <span style="--c:var(--cmp)">Comparing</span>
+      <span style="--c:var(--gold)">Moving</span>
+      <span style="--c:var(--acc)">Found or in range</span>
+      <span style="--c:var(--mute)">Highlighted field is the sort key</span>
+    </div>
+
+    <div class="split">
+      <section class="panel" aria-live="polite">
+        <p id="msg"></p>
+        <dl class="counts">
+          <div><dt>Comparisons</dt><dd id="nc">0</dd></div>
+          <div><dt id="wl">Swaps</dt><dd id="nw">0</dd></div>
+          <div><dt>Big-O</dt><dd id="bo" style="font-size:18px;line-height:1.75"></dd></div>
+        </dl>
+        <p class="note" id="about"></p>
+        <div id="upd" hidden></div>
+      </section>
+      <section>
+        <div class="codehead"><b id="fname"></b><span id="menu"></span></div>
+        <pre id="code"></pre>
+      </section>
+    </div>
+
+    <section class="panel pyp" id="pyp" aria-live="polite">
+      <div class="pyhead"><b>Real Python</b><span class="chip" id="pystat">Starting…</span><span class="chip" id="pyok" hidden></span>
+        <label class="btn" id="pyfile" hidden>Choose functionfile.py<input type="file" accept=".py" id="pyin" hidden></label></div>
+      <p class="note">Your <code>functionfile.py</code> running in the browser with Pyodide, on the same bookings as the cards. Its prompts, such as “Do you want to update?”, are answered by the page.</p>
+      <pre id="pycall"></pre>
+      <pre id="pyout"></pre>
+    </section>
+  </div>
+</main>
+
+<section class="band" style="border-top:1px solid var(--line)">
+  <div class="wrap">
+    <div class="ledhead">
+      <div><h2>All bookings</h2><p class="note" style="margin-top:6px">Menu option 1. Edit any cell to update a booking; the card row above follows.</p></div>
+      <div class="ctl" style="margin:0"><button class="btn" id="add">Add booking</button><button class="btn" id="reset">Restore sample data</button></div>
+    </div>
+    <div class="scroll">
+      <table class="stack" id="led">
+        <thead><tr><th>Customer</th><th>Package</th><th class="n">Cost per pax</th><th class="n">Pax</th><th class="n">Total</th><th></th></tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+    <details>
+      <summary>How this page relates to the Python files</summary>
+      <p>The animation is drawn by JavaScript copies of the algorithms, step by step. The Real Python panel then runs your actual <code>functionfile.py</code> (through Pyodide) on the same bookings and checks that it ends in the same place. Saving an update after a search goes through the real <code>linsearch</code> or <code>binarySearch</code>. The code beside each animation is a trimmed version of those functions.</p>
+      <ul>
+        <li><b>Bugs fixed in the Python:</b> merge sort used to copy only <code>NoOfPax</code> for leftover items, mixing up guest counts in 4,960 of the 5,040 possible orders of the sample list. Selection sort swapped inside its inner loop and could leave packages out of order. Binary search updated <code>theValues[i]</code> instead of <code>theValues[mid]</code>, so it could edit the wrong booking. All three now match what this page shows.</li>
+        <li><b>Searches</b> need the full customer or package name, as in the Python menu, but ignore upper and lower case. The search box suggests names as you type.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">Sample bookings come from <code>functionfile.py</code>, which the Real Python panel loads and runs with Pyodide. Your edits are kept in this browser only.</div></footer>
+
+<script type="text/x-python" id="runner">
+import sys, json, io, contextlib, builtins, importlib
+if '/home/pyodide' not in sys.path:
+    sys.path.insert(0, '/home/pyodide')
+import functionfile as ff
+ff = importlib.reload(ff)
+
+_answers = []
+def _input(prompt=''):
+    # Answer the program's input() prompts from the page, and echo like a terminal
+    a = _answers.pop(0) if _answers else 'N'
+    print(prompt + a)
+    return a
+builtins.input = _input
+
+SORTS = {'bubble': 'bubbleSort', 'selection': 'Selection', 'insertion': 'insertionSort', 'merge': 'mergeSort'}
+
+def run(op, data_json, args_json):
+    L = json.loads(data_json)
+    a = json.loads(args_json)
+    _answers[:] = a.get('answers', [])
+    t = a.get('target', '').upper()
+    buf = io.StringIO()
+    picked = None
+    with contextlib.redirect_stdout(buf):
+        if op in SORTS:
+            calls = [f'ff.{SORTS[op]}(records)', 'ff.printList(records)']
+            getattr(ff, SORTS[op])(L)
+            ff.printList(L)
+        elif op == 'linear':
+            calls = [f'ff.linsearch(records, {t!r})']
+            ff.linsearch(L, t)
+        elif op == 'binary':
+            calls = ['ff.Selection(records)', f'ff.binarySearch(records, {t!r})']
+            ff.Selection(L)
+            ff.binarySearch(L, t)
+        elif op == 'range':
+            calls = [f"ff.rangelist(records, {a['lo']}, {a['hi']})"]
+            picked = [r['_id'] for r in ff.rangelist(L, a['lo'], a['hi'])]
+    return json.dumps({'out': buf.getvalue(), 'list': L, 'picked': picked, 'calls': calls})
+</script>
+<script>
+{
+const SAMPLE=[['Angela','Conrad Centennial Singapore',390,5],['Elizabeth','Hilton Singapore Orchard',270,3],['Claire','Hotel G Singapore',280,7],['Gwen','YOTEL Singapore Orchard Road',250,4],['Benny','The St. Regis Singapore',150,6],['Faith','Capella Singapore',450,12],['Danny','Fullerton Bay Hotel Singapore',320,15]];
+const fresh=()=>SAMPLE.map((r,i)=>({id:i+1,name:r[0],pkg:r[1],cost:r[2],pax:r[3]}));
+let recs;
+try{recs=JSON.parse(localStorage.getItem('stay-recs'))}catch(e){}
+if(!Array.isArray(recs)||!recs.length)recs=fresh();
+let nextId=Math.max(...recs.map(r=>r.id))+1;
+const save=()=>{try{localStorage.setItem('stay-recs',JSON.stringify(recs))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n).toLocaleString('en-SG');
+const FIELD={name:'Customer Name',pkg:'Package Name',cost:'Cost',pax:'NoOfPax'};
+const lt=(a,b,k)=>typeof a[k]==='number'?a[k]<b[k]:a[k].toLowerCase()<b[k].toLowerCase();
+const selSort=a=>{for(let i=0;i<a.length-1;i++){let m=i;for(let j=i+1;j<a.length;j++)if(a[j].pkg.toUpperCase()<a[m].pkg.toUpperCase())m=j;if(m!==i)[a[i],a[m]]=[a[m],a[i]]}};
+const show=(r,k)=>k==='cost'?`${r.name} (${money(r.cost)})`:k==='pax'?`${r.name} (${r.pax} pax)`:k==='pkg'?r.pkg:r.name;
+
+/* frame recorder */
+function rec(a){const F=[];let c=0,w=0;const push=o=>F.push(Object.assign({o:a.map(r=>r.id),c,w},o));return{F,push,cmp(){c++},sw(){w++}}}
+
+const ALG={
+bubble:{t:'Bubble sort',s:'Customer name',k:'name',m:2,bo:'O(n²)',wl:'Swaps',
+ about:'Each pass walks the row and swaps neighbours that are out of order, so the latest name in the alphabet bubbles to the end.',
+ code:["def bubbleSort(seq):","    n = len(seq)","    for i in range(n - 1, 0, -1):","        for j in range(i):","            if seq[j]['Customer Name'] > seq[j + 1]['Customer Name']:","                seq[j], seq[j + 1] = seq[j + 1], seq[j]"],
+ run(a){const R=rec(a),n=a.length;let done=[];R.push({line:0,msg:`${n} bookings, sorting by customer name`});
+  for(let i=n-1;i>0;i--){R.push({line:2,msg:`Pass ${n-i}: bubble the latest name to position ${i+1}`,done:[...done]});
+   for(let j=0;j<i;j++){R.cmp();const s=a[j].name>a[j+1].name;R.push({act:[j,j+1],line:4,msg:`Is ${a[j].name} after ${a[j+1].name}? ${s?'Yes':'No'}`,done:[...done]});
+    if(s){[a[j],a[j+1]]=[a[j+1],a[j]];R.sw();R.push({sw:[j,j+1],line:5,msg:`Swap: ${a[j].name} moves ahead of ${a[j+1].name}`,done:[...done]})}}
+   done.push(i)}
+  R.push({line:-1,done:a.map((_,i)=>i),msg:'Sorted A to Z by customer name'});return R.F}},
+selection:{t:'Selection sort',s:'Package name',k:'pkg',m:3,bo:'O(n²)',wl:'Swaps',
+ about:'Each pass finds the alphabetically smallest package left and swaps it into the next slot. At most one swap per pass.',
+ code:["def selection(seq):","    n = len(seq)","    for i in range(n - 1):","        small = i","        for j in range(i + 1, n):","            if seq[j]['Package Name'].upper() < seq[small]['Package Name'].upper():","                small = j","        if small != i:","            seq[i], seq[small] = seq[small], seq[i]"],
+ run(a){const R=rec(a),n=a.length;let done=[];R.push({line:0,msg:`${n} bookings, sorting by package name`});
+  for(let i=0;i<n-1;i++){let sm=i;R.push({min:sm,line:3,msg:`Slot ${i+1}: start with ${a[i].pkg} as the smallest`,done:[...done]});
+   for(let j=i+1;j<n;j++){R.cmp();const s=a[j].pkg.toUpperCase()<a[sm].pkg.toUpperCase();R.push({act:[j],min:sm,line:5,msg:`${a[j].pkg} vs ${a[sm].pkg}`,done:[...done]});
+    if(s){sm=j;R.push({min:sm,line:6,msg:`New smallest: ${a[sm].pkg}`,done:[...done]})}}
+   if(sm!==i){[a[i],a[sm]]=[a[sm],a[i]];R.sw();R.push({sw:[i,sm],line:8,msg:`Swap ${a[i].pkg} into slot ${i+1}`,done:[...done]})}
+   done.push(i)}
+  R.push({line:-1,done:a.map((_,i)=>i),msg:'Sorted A to Z by package name'});return R.F}},
+insertion:{t:'Insertion sort',s:'Cost per pax',k:'cost',m:4,bo:'O(n²)',wl:'Shifts',
+ about:'Like sorting a hand of cards: pick up the next booking and slide it left past every pricier one.',
+ code:["def insertionSort(seq):","    for i in range(1, len(seq)):","        value = seq[i]","        pos = i","        while pos > 0 and value['Cost'] < seq[pos - 1]['Cost']:","            seq[pos] = seq[pos - 1]","            pos -= 1","        seq[pos] = value"],
+ run(a){const R=rec(a),n=a.length;R.push({line:0,msg:`${n} bookings, sorting by cost per pax`});
+  for(let i=1;i<n;i++){let p=i;R.push({act:[p],zone:[0,i],line:2,msg:`Pick up ${show(a[p],'cost')}`});
+   while(p>0){R.cmp();const s=lt(a[p],a[p-1],'cost');R.push({act:[p-1,p],zone:[0,i],line:4,msg:`${money(a[p].cost)} < ${money(a[p-1].cost)}? ${s?'Yes':'No'}`});
+    if(!s)break;[a[p],a[p-1]]=[a[p-1],a[p]];R.sw();p--;R.push({sw:[p,p+1],zone:[0,i],line:5,msg:`Shift ${a[p+1].name} right`})}
+   R.push({act:[p],zone:[0,i],line:7,msg:`Place ${a[p].name} at position ${p+1}`})}
+  R.push({line:-1,done:a.map((_,i)=>i),msg:'Sorted cheapest to priciest'});return R.F}},
+merge:{t:'Merge sort',s:'Number of pax',k:'pax',m:8,bo:'O(n log n)',wl:'Moves',
+ about:'Split the row in half until each piece is one booking, then merge neighbouring pieces back in order of guests.',
+ code:["def mergeSort(arr):","    if len(arr) > 1:","        mid = len(arr) // 2","        left, right = arr[:mid], arr[mid:]","        mergeSort(left)","        mergeSort(right)","        i = j = k = 0","        while i < len(left) and j < len(right):","            if left[i]['NoOfPax'] < right[j]['NoOfPax']:","                arr[k] = left[i]; i += 1","            else:","                arr[k] = right[j]; j += 1","            k += 1","        arr[k:] = left[i:] + right[j:]"],
+ run(a){const R=rec(a);R.push({line:0,msg:`${a.length} bookings, sorting by number of guests`});
+  const ms=(lo,hi)=>{if(hi<=lo)return;const m=lo+Math.floor((hi-lo+1)/2);R.push({zone:[lo,hi],line:3,msg:`Split positions ${lo+1}–${hi+1} into ${lo+1}–${m} and ${m+1}–${hi+1}`});
+   ms(lo,m-1);ms(m,hi);let i=lo,j=m;
+   while(i<j&&j<=hi){R.cmp();const s=a[i].pax<a[j].pax;R.push({act:[i,j],zone:[lo,hi],line:8,msg:`${show(a[i],'pax')} vs ${show(a[j],'pax')}`});
+    if(s){i++}else{const r=a.splice(j,1)[0];a.splice(i,0,r);R.sw();R.push({sw:[i],zone:[lo,hi],line:11,msg:`${r.name} has fewer guests: take from the right half`});i++;j++}}
+   R.push({zone:[lo,hi],line:13,msg:`Merged positions ${lo+1}–${hi+1}`})};
+  ms(0,a.length-1);R.push({line:-1,done:a.map((_,i)=>i),msg:'Sorted fewest to most guests'});return R.F}},
+linear:{t:'Linear search',s:'Customer name',k:'name',m:5,bo:'O(n)',wl:'Found at',q:'Customer',edit:['pkg','cost','pax'],
+ about:'Check every booking from the first until the name matches. Works on any order. A match opens the update form.',
+ code:["def linsearch(seq, target):","    for i in range(len(seq)):","        if seq[i]['Customer Name'].upper() == target:","            return i","    return -1"],
+ run(a,t){const R=rec(a),T=t.trim().toUpperCase(),miss=[];R.push({line:0,msg:T?`Looking for “${t.trim()}”`:'Type a customer name to search'});if(!T)return R.F;
+  for(let i=0;i<a.length;i++){R.cmp();const h=a[i].name.toUpperCase()===T;R.push({act:[i],miss:[...miss],line:2,msg:`Is it ${a[i].name}? ${h?'Yes':'No'}`});
+   if(h){R.push({hit:i,miss:[...miss],line:3,msg:`Found ${a[i].name} after ${i+1} check${i?'s':''}`,found:a[i].id});return R.F}miss.push(i)}
+  R.push({miss:[...miss],line:4,msg:`No customer called “${t.trim()}”`});return R.F}},
+binary:{t:'Binary search',s:'Package name',k:'pkg',m:6,bo:'O(log n)',wl:'Found at',q:'Package',edit:['name','cost','pax'],
+ about:'Needs the row sorted by package, so option 6 sorts first. Each check halves what is left: seven bookings take at most three.',
+ code:["def binarySearch(seq, target):","    low, high = 0, len(seq) - 1","    while low <= high:","        mid = (low + high) // 2","        name = seq[mid]['Package Name'].upper()","        if name == target:","            return mid","        elif target < name:","            high = mid - 1","        else:","            low = mid + 1","    return -1"],
+ run(a,t){selSort(a);const R=rec(a),T=t.trim().toUpperCase();
+  R.push({line:0,msg:T?`Sorted by package first, then looking for “${t.trim()}”`:'Type a package name to search'});if(!T)return R.F;
+  let lo=0,hi=a.length-1;const out=()=>a.map((_,i)=>i).filter(i=>i<lo||i>hi);
+  while(lo<=hi){const m=(lo+hi)>>1,nm=a[m].pkg.toUpperCase();R.cmp();R.push({act:[m],mid:m,zone:[lo,hi],miss:out(),line:3,msg:`Middle of positions ${lo+1}–${hi+1}: ${a[m].pkg}`});
+   if(nm===T){R.push({hit:m,miss:out(),line:6,msg:`Found ${a[m].pkg} in ${R.F.filter(f=>f.line===3).length} check${R.F.filter(f=>f.line===3).length>1?'s':''}`,found:a[m].id});return R.F}
+   if(T<nm){hi=m-1;R.push({zone:[lo,hi],miss:out(),line:8,msg:`“${t.trim()}” comes before it: keep the left half`})}
+   else{lo=m+1;R.push({zone:[lo,hi],miss:out(),line:10,msg:`“${t.trim()}” comes after it: keep the right half`})}}
+  R.push({miss:a.map((_,i)=>i),line:11,msg:`No package called “${t.trim()}”`});return R.F}},
+range:{t:'Price range',s:'Cost per pax',k:'cost',m:7,bo:'O(n)',wl:'In range',
+ about:'Walk the list once and keep each booking whose cost per pax falls between the two prices, inclusive.',
+ code:["def rangelist(seq, low, high):","    records = []","    for x in seq:","        if low <= x['Cost'] <= high:","            records.append(x)","    return records"],
+ run(a,_,lo,hi){const R=rec(a),inr=[],miss=[];R.push({line:0,msg:`Bookings from ${money(lo)} to ${money(hi)} per pax`});
+  for(let i=0;i<a.length;i++){R.cmp();const h=a[i].cost>=lo&&a[i].cost<=hi;R.push({act:[i],inr:[...inr],miss:[...miss],line:3,msg:`${show(a[i],'cost')}: ${h?'in range':'outside'}`});
+   if(h){inr.push(i);R.sw();R.push({inr:[...inr],miss:[...miss],line:4,msg:`Keep ${a[i].name}`})}else miss.push(i)}
+  R.push({inr:[...inr],miss:[...miss],line:5,msg:`${inr.length} booking${inr.length===1?'':'s'} between ${money(lo)} and ${money(hi)}`});return R.F}}
+};
+
+let lastIn=[],pyRun=null,pyT=null,pyHold=false;
+let cur=ALG[location.hash.slice(1)]?location.hash.slice(1):'bubble',F=[],at=0,timer=null,order=recs.map(r=>r.id),foundId=null;
+const byId=id=>recs.find(r=>r.id===id);
+
+/* tabs */
+$('tabs').innerHTML=Object.entries(ALG).map(([k,a])=>`<button data-k="${k}" aria-pressed="${k===cur}">${a.t}<small>${a.s}</small></button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)});
+window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(ALG[k]&&k!==cur)go(k,true)});
+
+/* cards */
+const cards=new Map();
+function buildCards(){const st=$('stage');st.innerHTML='';cards.clear();
+ for(const r of recs){const li=document.createElement('li');li.className='card';li.innerHTML=`<span class="tag"></span><span class="pos"></span><span class="guest"></span><span class="hotel"></span><span class="meta"><span class="c"></span><span class="x"></span></span><span class="meter"><i></i></span>`;
+  li.querySelector('.guest').textContent=r.name;li.querySelector('.hotel').textContent=r.pkg;li.querySelector('.c').textContent=money(r.cost)+' / pax';li.querySelector('.x').textContent=r.pax+' pax';
+  cards.set(r.id,li);st.appendChild(li)}}
+
+function paint(f){const st=$('stage'),k=ALG[cur].k;st.dataset.k=k;
+ const before=new Map();for(const[id,el]of cards)before.set(id,el.getBoundingClientRect());
+ f.o.forEach(id=>{const el=cards.get(id);if(el)st.appendChild(el)});
+ const max=Math.max(...recs.map(r=>typeof r[k]==='number'?r[k]:0),1);
+ const has=(arr,i)=>arr&&arr.includes(i),zone=f.zone;
+ f.o.forEach((id,i)=>{const el=cards.get(id),r=byId(id);if(!el)return;
+  el.className='card'+(has(f.act,i)?' act':'')+(has(f.sw,i)?' sw':'')+(has(f.done,i)?' done':'')+(has(f.inr,i)?' inr':'')+(f.hit===i?' hit':'')+(f.min===i?' min':'')+(f.mid===i?' mid':'')+(has(f.miss,i)?' miss':'')+(zone&&(i<zone[0]||i>zone[1])&&!has(f.miss,i)?' dim':'');
+  el.querySelector('.tag').textContent=f.hit===i?'Found':f.min===i?'Smallest':f.mid===i?'Middle':'';
+  el.querySelector('.pos').textContent=i+1;
+  el.querySelector('.meter i').style.width=(typeof r[k]==='number'?r[k]/max*100:0)+'%'});
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const[id,el]of cards){const a=before.get(id),b=el.getBoundingClientRect();const dx=a.left-b.left,dy=a.top-b.top;
+  if(dx||dy)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:el.classList.contains('act')?getComputedStyle(el).transform:'none'}],{duration:Math.max(160,520-spd()*80),easing:'cubic-bezier(.3,.7,.2,1)'})}
+ $('msg').textContent=f.msg;$('nc').textContent=f.c;
+ $('nw').textContent=(cur==='linear'||cur==='binary')?(f.hit!=null?'#'+(f.hit+1):'–'):f.w;
+ [...$('code').children].forEach((s,i)=>s.classList.toggle('on',i===f.line));
+ $('scrub').value=at;$('stepn').textContent=`Step ${at+1} of ${F.length}`;
+ $('back').disabled=at===0;$('fwd').disabled=at>=F.length-1;
+ showUpd(f.found)}
+
+const spd=()=>+$('spd').value;
+function build(keep){stop();const a=ALG[cur],arr=order.map(byId).filter(Boolean);for(const r of recs)if(!arr.includes(r))arr.push(r);
+ lastIn=arr.map(r=>r.id);
+ F=a.run(arr.slice(),$('q').value,+$('lo').value||0,+$('hi').value||0);at=keep?Math.min(at,F.length-1):0;$('scrub').max=F.length-1;paint(F[at]);pyQueue()}
+
+function go(k,fromHash){
+ if(F.length)order=F[F.length-1>=at?at:0].o.slice();
+ cur=k;if(!fromHash)history.replaceState(null,'','#'+k);const a=ALG[k];
+ [...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ $('fname').textContent=a.code[0].replace(/^def |:$/g,'');$('menu').textContent=`Menu option ${a.m} · ${a.s}`;
+ $('code').innerHTML=a.code.map(l=>`<span>${esc(l)||' '}</span>`).join('');
+ $('bo').textContent=a.bo;$('wl').textContent=a.wl;$('about').textContent=a.about;
+ $('qbox').hidden=!a.q;$('rbox').hidden=k!=='range';
+ if(a.q){$('qlab').textContent=a.q;$('opts').innerHTML=recs.map(r=>`<option value="${esc(r[a.k])}">`).join('');
+  if(!recs.some(r=>r[a.k].toLowerCase()===$('q').value.trim().toLowerCase()))$('q').value=k==='linear'?'Faith':'Hotel G Singapore'}
+ build()}
+
+/* playback */
+function stop(){clearInterval(timer);timer=null;$('play').textContent=at>=F.length-1&&F.length>1?'Replay':'Play'}
+function tick(){if(at>=F.length-1){stop();return}at++;paint(F[at]);if(at>=F.length-1)stop()}
+$('play').onclick=()=>{if(timer){stop();return}if(at>=F.length-1){at=0;paint(F[0])}$('play').textContent='Pause';timer=setInterval(tick,[0,1100,750,480,260,120][spd()])};
+$('spd').oninput=()=>{if(timer){stop();$('play').click()}};
+$('fwd').onclick=()=>{stop();if(at<F.length-1){at++;paint(F[at])}};
+$('back').onclick=()=>{stop();if(at>0){at--;paint(F[at])}};
+$('scrub').oninput=e=>{stop();at=+e.target.value;paint(F[at])};
+$('q').oninput=()=>build();$('lo').oninput=$('hi').oninput=()=>build();
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight')$('fwd').click();if(e.key==='ArrowLeft')$('back').click();if(e.key===' '&&e.target===document.body){e.preventDefault();$('play').click()}});
+
+/* update form after a search hit */
+function showUpd(id){const box=$('upd');const a=ALG[cur];if(!id||!a.edit){box.hidden=true;foundId=null;return}
+ if(foundId===id&&!box.hidden)return;foundId=id;const r=byId(id);box.hidden=false;
+ box.innerHTML=`<p style="margin:0 0 10px;font-weight:600">Update ${esc(r.name)}’s booking</p><form id="uf">${a.edit.map(f=>`<label>${FIELD[f]}<input id="u-${f}" ${f==='cost'||f==='pax'?'type="number" min="1"':'type="text"'} value="${esc(r[f])}"></label>`).join('')}<button class="btn pri">Save</button></form><p class="note" id="usaved"></p>`;
+ $('uf').onsubmit=e=>{e.preventDefault();const vals={};for(const f of a.edit){const v=$('u-'+f).value.trim();if(v&&v!==String(r[f]))vals[f]=v}
+  let how=Object.keys(vals).length?'Saved. The ledger and cards are updated.':'Nothing changed.';
+  if(pyRun&&Object.keys(vals).length){const ans=[];for(const f in vals)ans.push('Y',PYCODE[f],vals[f]);ans.push('N');
+   try{const res=pyExec(cur,lastIn.map(byId).filter(Boolean).map(toPy),{target:r[a.k],answers:ans});pySync(res.list);pyShow(res);pyHold=true;
+    how=`Saved by ${cur==='linear'?'linsearch':'binarySearch'} in functionfile.py. Its transcript is in the Real Python panel.`}catch(err){pyErr(err);how='Python could not save this. See the Real Python panel.'}}
+  else for(const f in vals)r[f]=(f==='cost'||f==='pax')?Math.max(1,Math.round(+vals[f])||r[f]):vals[f];
+  save();refresh();$('usaved').textContent=how}}
+
+/* ledger */
+function ledger(){const tb=$('led').tBodies[0];
+ tb.innerHTML=recs.map(r=>`<tr data-id="${r.id}"><td data-l="Customer"><input type="text" data-f="name" value="${esc(r.name)}" aria-label="Customer"></td><td data-l="Package"><input type="text" data-f="pkg" value="${esc(r.pkg)}" aria-label="Package"></td><td class="n" data-l="Cost per pax"><input type="number" min="1" data-f="cost" value="${r.cost}" aria-label="Cost per pax" style="width:6em;text-align:right"></td><td class="n" data-l="Pax"><input type="number" min="1" data-f="pax" value="${r.pax}" aria-label="Pax" style="width:4.5em;text-align:right"></td><td class="n" data-l="Total">${money(r.cost*r.pax)}</td><td data-l=""><div class="acts"><button class="btn" data-del aria-label="Remove ${esc(r.name)}">Remove</button></div></td></tr>`).join('');
+ const g=recs.reduce((s,r)=>s+r.pax,0),t=recs.reduce((s,r)=>s+r.cost*r.pax,0);
+ $('led').tFoot.innerHTML=`<tr><td data-l="Bookings">${recs.length} bookings</td><td></td><td></td><td class="n" data-l="Guests">${g}</td><td class="n" data-l="Revenue">${money(t)}</td><td></td></tr>`;
+ const avg=recs.length?Math.round(recs.reduce((s,r)=>s+r.cost,0)/recs.length):0;
+ $('kpis').innerHTML=[[recs.length,'Bookings'],[g,'Guests'],[money(t),'Revenue'],[money(avg),'Avg cost per pax']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}
+$('led').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const r=byId(+e.target.closest('tr').dataset.id);let v=e.target.value.trim();
+ if(f==='cost'||f==='pax'){v=Math.max(1,Math.round(+v)||r[f]);}else if(!v)v=r[f];r[f]=v;save();refresh()});
+$('led').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=+e.target.closest('tr').dataset.id;if(recs.length<=2)return;recs=recs.filter(r=>r.id!==id);order=order.filter(x=>x!==id);save();refresh()});
+$('add').onclick=()=>{const r={id:nextId++,name:'New guest',pkg:'Marina Bay Sands',cost:300,pax:2};recs.push(r);order.push(r.id);save();refresh();const inp=$('led').querySelector(`tr[data-id="${r.id}"] input`);if(inp){inp.focus();inp.select()}};
+$('reset').onclick=()=>{recs=fresh();nextId=8;order=recs.map(r=>r.id);save();refresh()};
+
+function refresh(){ledger();buildCards();foundId=null;const a=ALG[cur];if(a.q)$('opts').innerHTML=recs.map(r=>`<option value="${esc(r[a.k])}">`).join('');build(true)}
+
+/* real Python via Pyodide */
+const PYURL='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+const PYCODE={pkg:'PN',name:'CN',cost:'C',pax:'PAX'};
+const toPy=r=>({'Customer Name':r.name,'Package Name':r.pkg,'Cost':r.cost,'NoOfPax':r.pax,'_id':r.id});
+const pyStat=(t,c)=>{$('pystat').textContent=t;$('pystat').className='chip'+(c?' '+c:'')};
+let py=null;
+const pyExec=(op,L,args)=>JSON.parse(pyRun(op,JSON.stringify(L),JSON.stringify(args)));
+function pySync(list){for(const p of list){const r=byId(p._id);if(!r)continue;r.name=String(p['Customer Name']);r.pkg=String(p['Package Name']);r.cost=p.Cost;r.pax=p.NoOfPax}}
+function pyShow(res){$('pycall').textContent=res.calls.join('\n');$('pyout').textContent=res.out||'(no output)'}
+function pyErr(err){$('pyok').hidden=true;$('pyout').textContent=String(err.message||err).split('\n').slice(-6).join('\n')}
+function pyQueue(){clearTimeout(pyT);pyT=setTimeout(pyCheck,150)}
+function pyCheck(){if(!pyRun||!F.length)return;if(pyHold){pyHold=false;return}
+ const fz=F[F.length-1],a=ALG[cur];let res;
+ try{res=pyExec(cur,lastIn.map(byId).filter(Boolean).map(toPy),{target:$('q').value.trim(),lo:+$('lo').value||0,hi:+$('hi').value||0})}catch(err){pyErr(err);return}
+ pyShow(res);let ok;
+ if(a.kind==='search'||cur==='linear'||cur==='binary')ok=(fz.hit!=null)===!res.out.includes('Not found');
+ else if(cur==='range')ok=JSON.stringify(res.picked)===JSON.stringify((fz.inr||[]).map(i=>fz.o[i]));
+ else ok=JSON.stringify(res.list.map(p=>p._id))===JSON.stringify(fz.o);
+ const b=$('pyok');b.hidden=false;b.className='chip '+(ok?'ok':'bad');b.textContent=ok?'Same result as the animation':'Different result from the animation'}
+async function pyLoad(src){
+ py.FS.writeFile('/home/pyodide/functionfile.py',src);
+ py.runPython($('runner').textContent);
+ pyRun=py.globals.get('run');$('pyfile').hidden=true;
+ pyStat(`Python ${py.runPython("__import__('sys').version.split()[0]")} running functionfile.py (${src.split('\n').length} lines)`,'ok');
+ pyHold=false;pyCheck()}
+async function pyBoot(){const t0=performance.now();const tk=setInterval(()=>pyStat(`Downloading the Python runtime (about 10 MB)… ${Math.round((performance.now()-t0)/1000)}s`),500);
+ try{
+  await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=PYURL+'pyodide.js';sc.onload=ok;sc.onerror=()=>bad(new Error('could not reach the Pyodide CDN'));document.head.appendChild(sc)});
+  py=await loadPyodide({indexURL:PYURL});clearInterval(tk);
+  let src=null;try{const r=await fetch('functionfile.py',{cache:'no-store'});if(r.ok)src=await r.text()}catch(e){}
+  if(src==null){pyStat('Python is ready. Choose your functionfile.py to run it');$('pyfile').hidden=false;$('pyout').textContent='This page could not read functionfile.py by itself (browsers block that when a page is opened straight from disk). Pick the file, or serve the folder with: python -m http.server';return}
+  await pyLoad(src)
+ }catch(err){clearInterval(tk);pyStat('Python unavailable: '+(err.message||err),'bad')}}
+$('pyin').onchange=async e=>{const f=e.target.files[0];if(!f||!py)return;try{await pyLoad(await f.text())}catch(err){pyStat('That file did not load','bad');pyErr(err)}};
+
+ledger();buildCards();go(cur,true);pyBoot();
+}
+</script>
+</body>
+</html>
